@@ -1,4 +1,4 @@
-#Папки сборки CMake
+#Папки сборки
 bin/
 build/
 cmake-build-*/
