@@ -1,0 +1,16 @@
+#Папки сборки
+bin/
+build/
+cmake-build-*/
+#Скомпилированные файлы
+*.o
+*.obj
+*.exe
+*.out
+*.a
+*.so
+*.dll
+#Настройки редакторов и IDE
+.vscode/
+.idea/
+.vs/
