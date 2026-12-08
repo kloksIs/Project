@@ -22,7 +22,7 @@ public:
     Stmt(const Stmt&) = delete;
     Stmt& operator=(const Stmt&) = delete;
 
-    // Только биндинг параметров (?), склейки SQL нет нигде.
+    
     void text(int i, const std::string& v) {
         sqlite3_bind_text(s_, i, v.c_str(), (int)v.size(), SQLITE_TRANSIENT);
     }
