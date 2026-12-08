@@ -186,7 +186,7 @@ int UserRepository::authenticateUser(const std::string& login, const std::string
 
 nlohmann::json MessageRepository::getFeedJson() {
     nlohmann::json messages = nlohmann::json::array();
-    std::unordered_map<int, size_t> index;  // id сообщения -> позиция в массиве
+    std::unordered_map<int, size_t> index;
 
     {
         Stmt s(db_,
@@ -248,7 +248,7 @@ DbStatus MessageRepository::deleteMessage(int user_id, int message_id) {
     try {
         DbStatus st = checkOwner(db_, "SELECT user_id FROM messages WHERE id = ?", message_id, user_id);
         if (st != DbStatus::Success) return st;
-        Stmt s(db_, "DELETE FROM messages WHERE id = ?");  // комментарии уходят каскадом
+        Stmt s(db_, "DELETE FROM messages WHERE id = ?");
         s.integer(1, message_id);
         return s.step() == SQLITE_DONE ? DbStatus::Success : DbStatus::Error;
     } catch (...) {
