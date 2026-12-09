@@ -10,6 +10,7 @@ cmake-build-*/
 *.a
 *.so
 *.dll
+*.db
 #Настройки редакторов и IDE
 .vscode/
 .idea/
