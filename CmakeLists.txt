@@ -14,12 +14,39 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(Catch2)
 
+list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
+
+FetchContent_Declare(
+  json
+  URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+)
+FetchContent_MakeAvailable(json)
+
+find_package(SQLite3 REQUIRED)
+find_package(OpenSSL REQUIRED)
+
+add_library(forum_db src/server/db/database.cpp)
+target_include_directories(forum_db PUBLIC src/server/db)
+target_link_libraries(forum_db PUBLIC
+  SQLite::SQLite3
+  OpenSSL::Crypto
+  nlohmann_json::nlohmann_json
+)
 
 add_executable(server src/server/main.cpp src/server/server_linux.cpp)
+target_include_directories(server PRIVATE src/server src/common)
+target_link_libraries(server PRIVATE forum_db)
+
 add_executable(client src/client/main.cpp src/client/client_linux.cpp)
+target_include_directories(client PRIVATE src/client src/common)
+target_link_libraries(client PRIVATE nlohmann_json::nlohmann_json)
 
 include(CTest)
 include(Catch)
 add_executable(unit_tests tests/server_test.cpp)
 target_link_libraries(unit_tests PRIVATE Catch2::Catch2WithMain)
 catch_discover_tests(unit_tests)
+
+add_executable(db_tests tests/test_database.cpp)
+target_link_libraries(db_tests PRIVATE forum_db Catch2::Catch2WithMain)
+catch_discover_tests(db_tests)
