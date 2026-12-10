@@ -1,3 +1,4 @@
+// Реализация слоя БД (SQLite).
 #include "database.hpp"
 
 #include <openssl/crypto.h>
