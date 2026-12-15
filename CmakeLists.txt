@@ -33,11 +33,11 @@ target_link_libraries(forum_db PUBLIC
   nlohmann_json::nlohmann_json
 )
 
-add_executable(server src/server/main.cpp src/server/server_linux.cpp)
+add_executable(server src/server/main.cpp src/server/server_connect_linux.cpp)
 target_include_directories(server PRIVATE src/server src/common)
 target_link_libraries(server PRIVATE forum_db)
 
-add_executable(client src/client/main.cpp src/client/client_linux.cpp)
+add_executable(client src/client/main.cpp src/client/client_connect_linux.cpp)
 target_include_directories(client PRIVATE src/client src/common)
 target_link_libraries(client PRIVATE nlohmann_json::nlohmann_json)
 

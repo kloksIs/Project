@@ -4,6 +4,7 @@
 #include <map> 
 #include <string>
 #include <atomic>
+#include <netinet/in.h>
 
 #ifdef _WIN32
     #include <winsock2.h>

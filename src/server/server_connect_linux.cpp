@@ -1,4 +1,4 @@
-#include <server.hpp>
+#include <server_connect.hpp>
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -145,7 +145,7 @@ void Server::ServerRun(){
                 }
                 //Пришло нужное количество байт. Перемещаем и отчищаем буфферот этого сообщения
                 std::string full_massage = client_data->buffer.substr(HEADER_SIZE, client_data->size);
-                client_data->buffer = server_logic(full_massage);
+                client_data->buffer = processRequest(full_massage);
 
                 client_data->size = client_data->buffer.size();
                 uint32_t num_bytes = htonl(client_data->size);
