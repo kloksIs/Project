@@ -5,12 +5,14 @@
 #include <string>
 #include <atomic>
 
+
 #ifdef _WIN32
     #include <winsock2.h>
     using SocketType = SOCKET;
     inline constexpr SocketType BAD_SOCKET = INVALID_SOCKET;
 #else
     #include <sys/socket.h>
+    #include <netinet/in.h>
     using SocketType = int;
     inline constexpr SocketType BAD_SOCKET = -1;
 #endif
@@ -25,7 +27,7 @@ enum class ClientState{
 
 struct ClientConnection{
     sockaddr_in addr{};
-    ClientState state = ClientState::kReadHeader,;
+    ClientState state = ClientState::kReadHeader;
     uint32_t size = 0;
     std::string buffer;
 };

@@ -4,8 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "client.hpp"
-#include "protocol.hpp"
+#include <common/protocol.hpp>
 
 struct CommentView {
   int id;
@@ -26,11 +25,23 @@ struct ActionResult {
   std::string error_message;
 };
 
+// Minimal transport interface matching ClientConnect. The production adapter
+// wraps ClientConnect, while unit tests inject a mock implementation.
+class IClientConnection {
+ public:
+  virtual ~IClientConnection() = default;
+
+  virtual void Connect() = 0;
+  virtual void Send(std::string& message) = 0;
+  virtual std::string Receive() = 0;
+  virtual void Disconnect() = 0;
+};
+
 // Client-side logic and session state for the MathChat protocol.
 class ClientLogic {
  public:
   ClientLogic(const std::string& host, int port);
-  explicit ClientLogic(std::unique_ptr<INetworkClient> network_client);
+  explicit ClientLogic(std::unique_ptr<IClientConnection> connection);
   ~ClientLogic();
 
   ClientLogic(const ClientLogic&) = delete;
@@ -55,7 +66,7 @@ class ClientLogic {
   ActionResult deleteComment(int comment_id);
 
  private:
-  std::unique_ptr<INetworkClient> network_client_;
+  std::unique_ptr<IClientConnection> connection_;
   std::string login_;
   std::string password_;
   std::vector<MessageView> feed_cache_;

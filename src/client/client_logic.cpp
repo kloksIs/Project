@@ -1,5 +1,6 @@
 #include "client_logic.hpp"
 
+#include <connect.hpp>
 #include <nlohmann/json.hpp>
 
 #include <exception>
@@ -12,6 +13,21 @@ namespace {
 
 constexpr char kEmptyFieldsError[] = "Поля не могут быть пустыми";
 constexpr char kConnectionError[] = "Ошибка соединения с сервером";
+
+// Adapts the existing ClientConnect network layer to the mockable interface.
+class ClientConnectAdapter final : public IClientConnection {
+ public:
+  ClientConnectAdapter(const std::string& host, int port)
+      : client_(host, port) {}
+
+  void Connect() override { client_.Connect(); }
+  void Send(std::string& message) override { client_.Send(message); }
+  std::string Receive() override { return client_.Receive(); }
+  void Disconnect() override { client_.Disconnect(); }
+
+ private:
+  ClientConnect client_;
+};
 
 std::string StatusErrorMessage(protocol::Status status) {
   switch (status) {
@@ -33,13 +49,13 @@ std::string StatusErrorMessage(protocol::Status status) {
   return "Неизвестная ошибка сервера";
 }
 
-ActionResult SendCommand(INetworkClient* network_client,
+ActionResult SendCommand(IClientConnection* connection,
                          protocol::Command command,
                          const std::string& login,
                          const std::string& password,
                          const nlohmann::json& data,
                          nlohmann::json* response) {
-  if (network_client == nullptr || response == nullptr) {
+  if (connection == nullptr || response == nullptr) {
     return {false, kConnectionError};
   }
 
@@ -50,12 +66,11 @@ ActionResult SendCommand(INetworkClient* network_client,
         {"password", password},
         {"data", data},
     };
-    if (!network_client->SendRequest(request.dump())) {
-      return {false, kConnectionError};
-    }
+    std::string request_json = request.dump();
+    connection->Send(request_json);
 
-    std::string raw_response;
-    if (!network_client->ReceiveResponse(&raw_response)) {
+    const std::string raw_response = connection->Receive();
+    if (raw_response.empty()) {
       return {false, kConnectionError};
     }
 
@@ -135,22 +150,44 @@ ActionResult ParseFeedResponse(const nlohmann::json& response,
 }  // namespace
 
 ClientLogic::ClientLogic(const std::string& host, int port) {
+  std::unique_ptr<ClientConnectAdapter> connection;
   try {
-    network_client_ = std::make_unique<TcpNetworkClient>();
-    if (!network_client_->Connect(host, port)) {
-      network_client_->Close();
-    }
+    connection = std::make_unique<ClientConnectAdapter>(host, port);
+    connection->Connect();
+    connection_ = std::move(connection);
   } catch (...) {
-    network_client_.reset();
+    if (connection != nullptr) {
+      try {
+        connection->Disconnect();
+      } catch (...) {
+      }
+    }
+    connection_.reset();
   }
 }
 
-ClientLogic::ClientLogic(std::unique_ptr<INetworkClient> network_client)
-    : network_client_(std::move(network_client)) {}
+ClientLogic::ClientLogic(std::unique_ptr<IClientConnection> connection)
+    : connection_(std::move(connection)) {
+  if (connection_ == nullptr) {
+    return;
+  }
+  try {
+    connection_->Connect();
+  } catch (...) {
+    try {
+      connection_->Disconnect();
+    } catch (...) {
+    }
+    connection_.reset();
+  }
+}
 
 ClientLogic::~ClientLogic() {
-  if (network_client_ != nullptr) {
-    network_client_->Close();
+  if (connection_ != nullptr) {
+    try {
+      connection_->Disconnect();
+    } catch (...) {
+    }
   }
 }
 
@@ -162,7 +199,7 @@ ActionResult ClientLogic::registerUser(const std::string& login,
 
   nlohmann::json response;
   ActionResult result =
-      SendCommand(network_client_.get(), protocol::Command::Register, login,
+      SendCommand(connection_.get(), protocol::Command::Register, login,
                   password, nlohmann::json::object(), &response);
   if (!result.success) {
     return result;
@@ -182,7 +219,7 @@ ActionResult ClientLogic::login(const std::string& login,
 
   nlohmann::json response;
   ActionResult result =
-      SendCommand(network_client_.get(), protocol::Command::Login, login,
+      SendCommand(connection_.get(), protocol::Command::Login, login,
                   password, nlohmann::json::object(), &response);
   if (!result.success) {
     return result;
@@ -203,7 +240,7 @@ void ClientLogic::logout() {
 ActionResult ClientLogic::fetchFeed(std::vector<MessageView>& out_messages) {
   nlohmann::json response;
   ActionResult result = SendCommand(
-      network_client_.get(), protocol::Command::GetFeed, login_, password_,
+      connection_.get(), protocol::Command::GetFeed, login_, password_,
       nlohmann::json::object(), &response);
   if (!result.success) {
     return result;
@@ -242,8 +279,8 @@ ActionResult ClientLogic::addMessage(const std::string& category,
       {"text", text},
   };
   nlohmann::json response;
-  return SendCommand(network_client_.get(), protocol::Command::AddMessage,
-                     login_, password_, data, &response);
+  return SendCommand(connection_.get(), protocol::Command::AddMessage, login_,
+                     password_, data, &response);
 }
 
 ActionResult ClientLogic::editMessage(int message_id,
@@ -259,8 +296,8 @@ ActionResult ClientLogic::editMessage(int message_id,
       {"text", text},
   };
   nlohmann::json response;
-  return SendCommand(network_client_.get(), protocol::Command::EditMessage,
-                     login_, password_, data, &response);
+  return SendCommand(connection_.get(), protocol::Command::EditMessage, login_,
+                     password_, data, &response);
 }
 
 ActionResult ClientLogic::deleteMessage(int message_id) {
@@ -268,7 +305,7 @@ ActionResult ClientLogic::deleteMessage(int message_id) {
       {"message_id", message_id},
   };
   nlohmann::json response;
-  return SendCommand(network_client_.get(), protocol::Command::DeleteMessage,
+  return SendCommand(connection_.get(), protocol::Command::DeleteMessage,
                      login_, password_, data, &response);
 }
 
@@ -282,8 +319,8 @@ ActionResult ClientLogic::addComment(int message_id, const std::string& text) {
       {"text", text},
   };
   nlohmann::json response;
-  return SendCommand(network_client_.get(), protocol::Command::AddComment,
-                     login_, password_, data, &response);
+  return SendCommand(connection_.get(), protocol::Command::AddComment, login_,
+                     password_, data, &response);
 }
 
 ActionResult ClientLogic::editComment(int comment_id, const std::string& text) {
@@ -296,8 +333,8 @@ ActionResult ClientLogic::editComment(int comment_id, const std::string& text) {
       {"text", text},
   };
   nlohmann::json response;
-  return SendCommand(network_client_.get(), protocol::Command::EditComment,
-                     login_, password_, data, &response);
+  return SendCommand(connection_.get(), protocol::Command::EditComment, login_,
+                     password_, data, &response);
 }
 
 ActionResult ClientLogic::deleteComment(int comment_id) {
@@ -305,6 +342,6 @@ ActionResult ClientLogic::deleteComment(int comment_id) {
       {"comment_id", comment_id},
   };
   nlohmann::json response;
-  return SendCommand(network_client_.get(), protocol::Command::DeleteComment,
+  return SendCommand(connection_.get(), protocol::Command::DeleteComment,
                      login_, password_, data, &response);
 }

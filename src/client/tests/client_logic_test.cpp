@@ -8,40 +8,41 @@
 #include <utility>
 #include <vector>
 
+#include <common/protocol.hpp>
+
 #include "client_logic.hpp"
-#include "protocol.hpp"
 
 namespace {
 
-class MockNetworkClient : public INetworkClient {
+class MockClientConnection : public IClientConnection {
  public:
-  bool Connect(const std::string& host, int port) override {
-    connect_host = host;
-    connect_port = port;
-    return connect_result;
+  void Connect() override {
+    connect_called = true;
+    if (connect_throws) {
+      throw std::runtime_error("connect failed");
+    }
   }
 
-  bool SendRequest(const std::string& request) override {
+  void Send(std::string& request) override {
     requests.push_back(request);
     if (send_throws) {
       throw std::runtime_error("send failed");
     }
-    return send_result;
   }
 
-  bool ReceiveResponse(std::string* response) override {
+  std::string Receive() override {
     if (receive_throws) {
       throw std::runtime_error("receive failed");
     }
-    if (!receive_result || responses.empty()) {
-      return false;
+    if (receive_returns_empty || responses.empty()) {
+      return "";
     }
-    *response = responses.front();
+    const std::string response = responses.front();
     responses.pop_front();
-    return true;
+    return response;
   }
 
-  void Close() override { closed = true; }
+  void Disconnect() override { disconnect_called = true; }
 
   void PushResponse(const nlohmann::json& response) {
     responses.push_back(response.dump());
@@ -51,14 +52,12 @@ class MockNetworkClient : public INetworkClient {
     responses.push_back(response);
   }
 
-  bool connect_result = true;
-  bool send_result = true;
-  bool receive_result = true;
+  bool connect_throws = false;
   bool send_throws = false;
   bool receive_throws = false;
-  bool closed = false;
-  std::string connect_host;
-  int connect_port = 0;
+  bool receive_returns_empty = false;
+  bool connect_called = false;
+  bool disconnect_called = false;
   std::vector<std::string> requests;
   std::deque<std::string> responses;
 };
@@ -80,7 +79,7 @@ nlohmann::json MakeFeedResponse(const nlohmann::json& messages) {
                       protocol::Status::Ok, {{"messages", messages}});
 }
 
-nlohmann::json ParseRequest(const MockNetworkClient& network,
+nlohmann::json ParseRequest(const MockClientConnection& network,
                             std::size_t index) {
   return nlohmann::json::parse(network.requests.at(index));
 }
@@ -88,16 +87,16 @@ nlohmann::json ParseRequest(const MockNetworkClient& network,
 class ClientFixture {
  public:
   ClientFixture()
-      : network_owner_(std::make_unique<MockNetworkClient>()),
+      : network_owner_(std::make_unique<MockClientConnection>()),
         network_(network_owner_.get()),
         logic_(std::move(network_owner_)) {}
 
-  MockNetworkClient* network() { return network_; }
+  MockClientConnection* network() { return network_; }
   ClientLogic* logic() { return &logic_; }
 
  private:
-  std::unique_ptr<MockNetworkClient> network_owner_;
-  MockNetworkClient* network_;
+  std::unique_ptr<MockClientConnection> network_owner_;
+  MockClientConnection* network_;
   ClientLogic logic_;
 };
 
@@ -105,6 +104,7 @@ class ClientFixture {
 
 TEST_CASE("ClientLogic builds register and login requests", "[client_logic]") {
   ClientFixture client;
+  CHECK(client.network()->connect_called);
 
   SECTION("register") {
     client.network()->PushResponse(MakeResponse(
@@ -415,20 +415,13 @@ TEST_CASE("ClientLogic maps server and network errors", "[client_logic]") {
   }
 
   SECTION("receive failure") {
-    client.network()->receive_result = false;
+    client.network()->receive_returns_empty = true;
     const ActionResult result = client.logic()->login("alice", "secret");
     REQUIRE_FALSE(result.success);
     CHECK(result.error_message == "Ошибка соединения с сервером");
   }
 
   SECTION("send failure") {
-    client.network()->send_result = false;
-    const ActionResult result = client.logic()->login("alice", "secret");
-    REQUIRE_FALSE(result.success);
-    CHECK(result.error_message == "Ошибка соединения с сервером");
-  }
-
-  SECTION("send exception") {
     client.network()->send_throws = true;
     const ActionResult result = client.logic()->login("alice", "secret");
     REQUIRE_FALSE(result.success);
@@ -451,6 +444,17 @@ TEST_CASE("ClientLogic maps server and network errors", "[client_logic]") {
     CHECK(result.error_message == "Ошибка соединения с сервером");
     CHECK(messages.empty());
   }
+}
+
+TEST_CASE("ClientLogic reports connection failure during construction",
+          "[client_logic]") {
+  auto mock_owner = std::make_unique<MockClientConnection>();
+  mock_owner->connect_throws = true;
+  ClientLogic logic(std::move(mock_owner));
+
+  const ActionResult result = logic.login("alice", "secret");
+  REQUIRE_FALSE(result.success);
+  CHECK(result.error_message == "Ошибка соединения с сервером");
 }
 
 TEST_CASE("ClientLogic validates empty fields before sending",
