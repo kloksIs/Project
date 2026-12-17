@@ -21,7 +21,10 @@ class ClientConnectAdapter final : public IClientConnection {
       : client_(host, port) {}
 
   void Connect() override { client_.Connect(); }
-  void Send(std::string& message) override { client_.Send(message); }
+  void Send(const std::string& message) override {
+    std::string mutable_message = message;
+    client_.Send(mutable_message);
+  }
   std::string Receive() override { return client_.Receive(); }
   void Disconnect() override { client_.Disconnect(); }
 
@@ -66,7 +69,7 @@ ActionResult SendCommand(IClientConnection* connection,
         {"password", password},
         {"data", data},
     };
-    std::string request_json = request.dump();
+    const std::string request_json = request.dump();
     connection->Send(request_json);
 
     const std::string raw_response = connection->Receive();

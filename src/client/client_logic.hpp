@@ -32,7 +32,7 @@ class IClientConnection {
   virtual ~IClientConnection() = default;
 
   virtual void Connect() = 0;
-  virtual void Send(std::string& message) = 0;
+  virtual void Send(const std::string& message) = 0;
   virtual std::string Receive() = 0;
   virtual void Disconnect() = 0;
 };

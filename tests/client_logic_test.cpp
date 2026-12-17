@@ -23,7 +23,7 @@ class MockClientConnection : public IClientConnection {
     }
   }
 
-  void Send(std::string& request) override {
+  void Send(const std::string& request) override {
     requests.push_back(request);
     if (send_throws) {
       throw std::runtime_error("send failed");
