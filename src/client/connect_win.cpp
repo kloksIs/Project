@@ -1,7 +1,7 @@
 #ifdef _WIN32
 
-#include <client/connect.hpp>
-#include <common/connect_protocol.hpp>
+#include "client/connect.hpp"
+#include "common/connect_protocol.hpp"
 #include <ws2tcpip.h>
 #include <string>
 #include <system_error>
@@ -74,13 +74,13 @@ void ClientConnect::Send(const std::string& str_json) {
 
     size_t sent = 0;
     while (sent < msg.size()) {
-        ssize_t bytes = send(fd_, msg.data() + sent, static_cast<int>(msg.size() - sent), 0);
+        int bytes = send(fd_, msg.data() + sent, static_cast<int>(msg.size() - sent), 0);
         if (bytes == ERROR_CODE) {
             if (WSAGetLastError() == WSAEINTR) continue;
             throw std::system_error(WSAGetLastError(), std::generic_category(), "ERROR in send");
         }
         if (bytes == 0) throw std::runtime_error("Disconnect");
-        sent += bytes;
+        sent += static_cast<size_t>(bytes);
     }
     return;
 }
@@ -94,14 +94,14 @@ std::string ClientConnect::Receive() {
     size_t need = HEADER_SIZE;
     while (need > 0) {
         std::array<char, MAX_TEMP_BUFFER_SIZE> temp;
-        ssize_t bytes = recv(fd_, temp.data(), static_cast<int>(std::min<size_t>(temp.size(), need)), 0);
+        int bytes = recv(fd_, temp.data(), static_cast<int>(std::min<size_t>(temp.size(), need)), 0);
         if (bytes == ERROR_CODE) {
             if (WSAGetLastError() == WSAEINTR) continue;
             throw std::system_error(WSAGetLastError(), std::generic_category(), "ERROR in recv");
         }
         if (bytes == 0) throw std::runtime_error("Disconnect");
         msg.append(temp.data(), bytes);
-        need -= bytes;
+        need -= static_cast<size_t>(bytes);
     }
     std::memcpy(&size_msg, msg.data(), HEADER_SIZE);
     size_msg = ntohl(size_msg);
@@ -124,7 +124,7 @@ std::string ClientConnect::Receive() {
             throw std::runtime_error("Disconnect");
         }
         msg.append(temp.data(), bytes);
-        need -= bytes;
+        need -= static_cast<size_t>(bytes);
     }
 
     return msg;

@@ -1,9 +1,9 @@
 #ifndef _WIN32
 
 
-#include <client/connect.hpp>
+#include "client/connect.hpp"
 
-#include <common/connect_protocol.hpp>
+#include "common/connect_protocol.hpp"
 #include <string>
 #include <sys/socket.h>
 #include <netinet/in.h>
