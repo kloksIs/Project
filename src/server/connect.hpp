@@ -1,21 +1,11 @@
 #pragma once
 
 
+#include "common/connect_protocol.hpp"
 #include <map> 
 #include <string>
 #include <atomic>
 
-
-#ifdef _WIN32
-    #include <winsock2.h>
-    using SocketType = SOCKET;
-    inline constexpr SocketType BAD_SOCKET = INVALID_SOCKET;
-#else
-    #include <sys/socket.h>
-    #include <netinet/in.h>
-    using SocketType = int;
-    inline constexpr SocketType BAD_SOCKET = -1;
-#endif
 
 std::atomic<bool> running{true};
 
@@ -33,21 +23,21 @@ struct ClientConnection{
 };
 
 class Server {
+public:
+    Server(int port) : port_(port){}
+    ~Server();
+    Server(const Server&) = delete;
+    Server& operator=(const Server&) = delete;
+    
+    void Start();
+    void Run();
+    void Stop();
+
 private:
     int port_;
     SocketType listen_fd_ = BAD_SOCKET;
     SocketType epoll_fd_ = BAD_SOCKET;
-    std::map<SocketType, ClientConnection> clients_;
-public:
-    Server(int port) : port_(port){}
-    
-    void ServerStart();
-    
-    void ServerRun();
-    
-    void ServerStop();
-
-    ~Server();
+    std::map<SocketType, ClientConnection> clients_; 
 };
 
 

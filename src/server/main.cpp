@@ -1,4 +1,4 @@
-#include <connect.hpp>
+#include <server/connect.hpp>
 
 #include <string>
 #include <exception>
@@ -27,9 +27,9 @@ int main(int argc, char const *argv[]){
     try{
         std::string port = argv[1];
         Server server(static_cast<int>(std::stoi(port)));
-        server.ServerStart();
-        server.ServerRun();
-        server.ServerStop();
+        server.Start();
+        server.Run();
+        server.Stop();
     }
     catch(const std::exception& e){
         syslog(LOG_ERR, "Fatal server error: %s", e.what());
