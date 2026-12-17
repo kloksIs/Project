@@ -1,4 +1,4 @@
-#include <connect.hpp>
+#include <server/connect.hpp>
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -19,11 +19,12 @@
 
 
 namespace {
+    #include <common/connect_protocol.hpp>
     constexpr int ERROR = -1;
     constexpr int MAX_EVENT = 1024;
-    constexpr uint32_t MAX_PACKET_SIZE = 1024 * 1024; // 1 МБ
+    constexpr uint32_t HEADER_SIZE = connect_protocol::HEADER_SIZE;
+    constexpr uint32_t MAX_PACKET_SIZE = connect_protocol::MAX_PACKET_SIZE;
     constexpr uint32_t MAX_TEMP_BUFFER_SIZE = 1024 * 4; // 4 Кб 
-    constexpr uint32_t HEADER_SIZE = 4;
 
     void set_running(int){
         running = false;
@@ -40,7 +41,7 @@ namespace {
     bool bad_bytes(ssize_t bytes, SocketType epoll_fd, SocketType client_fd,const char* IP, std::map<SocketType, ClientConnection>& clients);
 }
 
-void Server::ServerStart(){
+void Server::Start(){
     set_sig();
     listen_fd_ = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_TCP); //Не блокирующий на TCP, не даёт доступ к сокетам другим программам
     if (listen_fd_ == BAD_SOCKET){
@@ -78,7 +79,7 @@ void Server::ServerStart(){
     
 }
 
-void Server::ServerRun(){
+void Server::Run(){
     std::array<epoll_event, MAX_EVENT> events{};
     sigset_t empty_mask;
     sigemptyset(&empty_mask);
@@ -195,7 +196,7 @@ void Server::ServerRun(){
     
 }
 
-void Server::ServerStop(){
+void Server::Stop(){
     for(const auto& client : clients_){
         SocketType client_fd = client.first;
         close(client_fd);
@@ -215,7 +216,7 @@ void Server::ServerStop(){
 }
 
 Server::~Server(){
-    ServerStop();
+    Stop();
 }
 
 namespace {
