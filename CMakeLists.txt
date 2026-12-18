@@ -71,6 +71,7 @@ add_executable(unit_tests
     tests/test_client_connect.cpp
     tests/test_client_logic.cpp
     tests/test_database.cpp
+    tests/test_server_connect.cpp
     tests/test_server_logic.cpp
     tests/test_ui.cpp
 )
