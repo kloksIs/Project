@@ -8,7 +8,7 @@
 #include <functional>
 
 
-std::atomic<bool> running{true};
+inline std::atomic<bool> running{true};
 
 enum class ClientState{
     kReadHeader,
@@ -33,6 +33,7 @@ public:
     
     void Start();
     void Run();
+    void RequestStop();
     void Stop();
 
 private:

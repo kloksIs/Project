@@ -52,6 +52,7 @@ Server::Server(int port, RequestHandler handler)
 }
 
 void Server::Start(){
+    running = true;
     set_sig();
     listen_fd_ = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_TCP); //Не блокирующий на TCP, не даёт доступ к сокетам другим программам
     if (listen_fd_ == BAD_SOCKET){
@@ -96,6 +97,7 @@ void Server::Run(){
 
     while (running){
         int num_events = epoll_pwait(epoll_fd_, events.data(), static_cast<int>(events.size()), -1, &empty_mask);
+        if (!running) break;
         if (num_events == ERROR){
             if (errno == EINTR) continue;   //Вызовится функция реагирующая на сигналы и поставит ranning = false
             throw std::system_error(errno, std::generic_category(), "Epoll pwait failed");
@@ -204,6 +206,22 @@ void Server::Run(){
         
     }
     
+}
+
+void Server::RequestStop() {
+    if (!running.exchange(false)) {
+        return;
+    }
+
+    SocketType wake = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP);
+    if (wake != BAD_SOCKET) {
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(port_);
+        inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+        ::connect(wake, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+        close(wake);
+    }
 }
 
 void Server::Stop(){
