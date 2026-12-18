@@ -30,3 +30,20 @@
 * **Сеть и сериализация:** TCP-сокеты, `nlohmann::json`
 * **База данных и безопасность:** SQLite (`SQLiteCpp` / `sqlite3`), OpenSSL (SHA-256 + Salt)
 * **Тестирование:** Catch2 (изолированные модульные тесты с использованием Mock-объектов)
+
+
+Схема взаимодействия модулей
+flowchart LR
+    subgraph Client ["Клиент (Синхронный CLI)"]
+        direction TB
+        UI["UI (Консоль)"] <-->|MessageView / ActionResult| CL["ClientLogic\<br/>(Кэш ленты, поиск, сессия)"]
+        CL <-->|JSON-строки| NC["Сетевой клиент (TCP)"]
+    end
+
+    subgraph Server ["Сервер (Однопоточный Event-Loop)"]
+        direction TB
+        NS["Сетевой сервер (TCP)"] <-->|processRequest(json)| SL["ServerLogic\<br/>(Диспетчер команд)"]
+        SL <-->|Методы репозиториев| DB["Слой БД (SQLite)\<br/>UserRepo / MessageRepo"]
+    end
+
+    NC <==>|TCP / JSON-контракт| NS
