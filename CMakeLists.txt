@@ -45,6 +45,10 @@ if(NOT WIN32)
 endif()
 
 # Модуль клиента (логика + сеть)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 add_library(client_lib
     src/client/client_logic.cpp
     src/client/connect_linux.cpp
