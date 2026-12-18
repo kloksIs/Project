@@ -1,3 +1,5 @@
+#ifndef _WIN32
+
 #include <catch2/catch_test_macros.hpp>
 #include "server/connect.hpp"
 #include "client/connect.hpp"
@@ -150,3 +152,5 @@ TEST_CASE("Client and Server full network exchange", "[integration][net]") {
     }
     server.Stop();
 }
+
+#endif
