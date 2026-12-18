@@ -35,7 +35,7 @@ add_library(server_lib
     src/server/server_logic.cpp
     src/server/connect_linux.cpp
 )
-target_include_directories(server_lib PUBLIC src/server src/common)
+target_include_directories(server_lib PUBLIC src src/server src/common)
 target_link_libraries(server_lib PUBLIC
     SQLite::SQLite3
     OpenSSL::Crypto
@@ -48,7 +48,7 @@ add_library(client_lib
     src/client/connect_linux.cpp
     src/client/connect_win.cpp
 )
-target_include_directories(client_lib PUBLIC src/client src/common)
+target_include_directories(client_lib PUBLIC src src/client src/common)
 target_link_libraries(client_lib PUBLIC nlohmann_json::nlohmann_json)
 if(WIN32)
     target_link_libraries(client_lib PUBLIC ws2_32)
