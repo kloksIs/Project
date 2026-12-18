@@ -23,24 +23,26 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(json)
 
-find_package(SQLite3 REQUIRED)
-find_package(OpenSSL REQUIRED)
 
 
 # --- Собираем логику в библиотеки ---
 
 # Модуль сервера (БД + логика + сеть)
-add_library(server_lib
-    src/server/database.cpp
-    src/server/server_logic.cpp
-    src/server/connect_linux.cpp
-)
-target_include_directories(server_lib PUBLIC src src/server src/common)
-target_link_libraries(server_lib PUBLIC
-    SQLite::SQLite3
-    OpenSSL::Crypto
-    nlohmann_json::nlohmann_json
-)
+if(NOT WIN32)
+    find_package(SQLite3 REQUIRED)
+    find_package(OpenSSL REQUIRED)
+    add_library(server_lib
+        src/server/database.cpp
+        src/server/server_logic.cpp
+        src/server/connect_linux.cpp
+    )
+    target_include_directories(server_lib PUBLIC src src/server src/common)
+    target_link_libraries(server_lib PUBLIC
+        SQLite::SQLite3
+        OpenSSL::Crypto
+        nlohmann_json::nlohmann_json
+    )
+endif()
 
 # Модуль клиента (логика + сеть)
 add_library(client_lib
@@ -56,8 +58,10 @@ endif()
 
 
 # --- Собираем 2 главные программы ---
-add_executable(server src/server/main.cpp)
-target_link_libraries(server PRIVATE server_lib)
+if(NOT WIN32)
+    add_executable(server src/server/main.cpp)
+    target_link_libraries(server PRIVATE server_lib)
+endif()
 
 add_executable(client src/client/main.cpp)
 target_link_libraries(client PRIVATE client_lib)
@@ -70,14 +74,20 @@ include(Catch)
 add_executable(unit_tests
     tests/test_client_connect.cpp
     tests/test_client_logic.cpp
-    tests/test_database.cpp
-    tests/test_server_connect.cpp
-    tests/test_server_logic.cpp
     tests/test_ui.cpp
 )
 target_link_libraries(unit_tests PRIVATE
-    server_lib
     client_lib
     Catch2::Catch2WithMain
 )
+
+if(NOT WIN32)
+    target_sources(unit_tests PRIVATE
+        tests/test_database.cpp
+        tests/test_server_connect.cpp
+        tests/test_server_logic.cpp
+    )
+    target_link_libraries(unit_tests PRIVATE server_lib)
+endif()
+
 catch_discover_tests(unit_tests)

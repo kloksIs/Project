@@ -27,4 +27,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Windows-App
-          path: build/Release/*
+          path: build/bin/Release/*
