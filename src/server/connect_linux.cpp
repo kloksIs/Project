@@ -1,3 +1,6 @@
+#ifndef _WIN32
+
+
 #include "server/connect.hpp"
 
 #include <sys/socket.h>
@@ -16,6 +19,8 @@
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <functional>
+#include <utility>
 
 
 namespace {
@@ -39,6 +44,11 @@ namespace {
     void listen_process(SocketType epoll_fd, SocketType listen_fd, std::map<SocketType, ClientConnection>& clients);
 
     bool bad_bytes(ssize_t bytes, SocketType epoll_fd, SocketType client_fd,const char* IP, std::map<SocketType, ClientConnection>& clients);
+}
+
+Server::Server(int port, RequestHandler handler)
+    : port_(port), handler_(std::move(handler)){
+        if (!handler_) throw std::invalid_argument("Empty request handler");
 }
 
 void Server::Start(){
@@ -145,8 +155,8 @@ void Server::Run(){
                     continue;
                 }
                 //Пришло нужное количество байт. Перемещаем и отчищаем буфферот этого сообщения
-                std::string full_massage = client_data->buffer.substr(HEADER_SIZE, client_data->size);
-                client_data->buffer = processRequest(full_massage);
+                std::string full_message = client_data->buffer.substr(HEADER_SIZE, client_data->size);
+                client_data->buffer = handler_(full_message);
 
                 client_data->size = client_data->buffer.size();
                 uint32_t num_bytes = htonl(client_data->size);
@@ -315,3 +325,5 @@ namespace {
         return false;
     }
 }
+
+#endif
