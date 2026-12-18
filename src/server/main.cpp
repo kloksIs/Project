@@ -38,8 +38,8 @@ int main(int argc, char const *argv[]){
         });
 
         server.Start();
-        server.RequestStop();
         server.Run();
+        server.RequestStop();
         server.Stop();
     }
     catch(const std::exception& e){
