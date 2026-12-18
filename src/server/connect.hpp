@@ -5,6 +5,7 @@
 #include <map> 
 #include <string>
 #include <atomic>
+#include <functional>
 
 
 std::atomic<bool> running{true};
@@ -24,7 +25,8 @@ struct ClientConnection{
 
 class Server {
 public:
-    Server(int port) : port_(port){}
+    using RequestHandler = std::function<std::string(const std::string&)>;
+    Server(int port, RequestHandler handler);
     ~Server();
     Server(const Server&) = delete;
     Server& operator=(const Server&) = delete;
@@ -34,6 +36,7 @@ public:
     void Stop();
 
 private:
+    RequestHandler handler_;
     int port_;
     SocketType listen_fd_ = BAD_SOCKET;
     SocketType epoll_fd_ = BAD_SOCKET;
