@@ -1,7 +1,9 @@
-#include <server/connect.hpp>
+#include "server/connect.hpp"
 
 #include <string>
 #include <exception>
+#include "server/database.hpp"
+#include "server/server_logic.hpp"
 
 #ifdef _WIN32
     void openlog(const char *__ident, int __option, int __facility){
@@ -25,9 +27,18 @@ int main(int argc, char const *argv[]){
 
     openlog("Server", LOG_PID | LOG_CONS, LOG_DAEMON);
     try{
+        UserRepository users("main.db");
+        MessageRepository msgs("main.db");
+
+        ServerLogic logic(users, msgs);
+
         std::string port = argv[1];
-        Server server(static_cast<int>(std::stoi(port)));
+        Server server(static_cast<int>(std::stoi(port)), [&logic](const std::string& req){
+            return logic.processRequest(req);
+        });
+
         server.Start();
+        server.RequestStop();
         server.Run();
         server.Stop();
     }
