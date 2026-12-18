@@ -1,3 +1,6 @@
+#ifndef _WIN32
+
+
 #include "server/connect.hpp"
 
 #include <sys/socket.h>
@@ -16,6 +19,8 @@
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <functional>
+#include <utility>
 
 
 namespace {
@@ -41,7 +46,13 @@ namespace {
     bool bad_bytes(ssize_t bytes, SocketType epoll_fd, SocketType client_fd,const char* IP, std::map<SocketType, ClientConnection>& clients);
 }
 
+Server::Server(int port, RequestHandler handler)
+    : port_(port), handler_(std::move(handler)){
+        if (!handler_) throw std::invalid_argument("Empty request handler");
+}
+
 void Server::Start(){
+    running = true;
     set_sig();
     listen_fd_ = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_TCP); //Не блокирующий на TCP, не даёт доступ к сокетам другим программам
     if (listen_fd_ == BAD_SOCKET){
@@ -86,6 +97,7 @@ void Server::Run(){
 
     while (running){
         int num_events = epoll_pwait(epoll_fd_, events.data(), static_cast<int>(events.size()), -1, &empty_mask);
+        if (!running) break;
         if (num_events == ERROR){
             if (errno == EINTR) continue;   //Вызовится функция реагирующая на сигналы и поставит ranning = false
             throw std::system_error(errno, std::generic_category(), "Epoll pwait failed");
@@ -145,8 +157,8 @@ void Server::Run(){
                     continue;
                 }
                 //Пришло нужное количество байт. Перемещаем и отчищаем буфферот этого сообщения
-                std::string full_massage = client_data->buffer.substr(HEADER_SIZE, client_data->size);
-                client_data->buffer = processRequest(full_massage);
+                std::string full_message = client_data->buffer.substr(HEADER_SIZE, client_data->size);
+                client_data->buffer = handler_(full_message);
 
                 client_data->size = client_data->buffer.size();
                 uint32_t num_bytes = htonl(client_data->size);
@@ -194,6 +206,22 @@ void Server::Run(){
         
     }
     
+}
+
+void Server::RequestStop() {
+    if (!running.exchange(false)) {
+        return;
+    }
+
+    SocketType wake = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP);
+    if (wake != BAD_SOCKET) {
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(port_);
+        inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+        ::connect(wake, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+        close(wake);
+    }
 }
 
 void Server::Stop(){
@@ -315,3 +343,5 @@ namespace {
         return false;
     }
 }
+
+#endif

@@ -1,8 +1,9 @@
+#include "database.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdio>
 #include <string>
 #include <string>
-#include "database.hpp"
+#include <sqlite3.h>
 
 namespace {
   struct TempDb {
