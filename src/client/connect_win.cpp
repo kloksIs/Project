@@ -1,5 +1,7 @@
 #ifdef _WIN32
 
+#include <BaseTsd.h>
+using ssize_t = SSIZE_T;
 #include "client/connect.hpp"
 #include "common/connect_protocol.hpp"
 #include <ws2tcpip.h>

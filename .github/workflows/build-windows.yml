@@ -1,0 +1,30 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master, feature/petrov ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Скачиваем код
+        uses: actions/checkout@v4
+
+      - name: Ставим SQLite3 и OpenSSL через vcpkg
+        run: |
+          vcpkg install sqlite3:x64-windows openssl:x64-windows
+
+      - name: Собираем проект
+        shell: cmd
+        run: |
+          cmake -B build -DCMAKE_TOOLCHAIN_FILE=%VCPKG_INSTALLATION_ROOT%/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build --config Release
+
+      - name: Упаковываем готовый EXE и DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-App
+          path: build/bin/Release/*
